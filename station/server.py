@@ -113,6 +113,9 @@ if __name__ == '__main__':
     print('=' * 52)
     print('  POFF RECEIPT 스테이션 실행 중')
     print(f'  아이패드 사파리에서 열기:  http://{ip}:{PORT}')
+    code, host = run(['scutil', '--get', 'LocalHostName'], 3)
+    if code == 0 and host:   # Bonjour name: stays the same when the router restarts and the IP changes
+        print(f'  고정 주소 (홈 화면 아이콘용): http://{host}.local:{PORT}')
     print(f'  프린터 테스트:            http://{ip}:{PORT}/test')
     print('  끄려면 이 창에서 Control + C')
     st, info = heal() if not DRY else ('ok', 'dry-run')
