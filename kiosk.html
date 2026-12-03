@@ -174,11 +174,12 @@ body.dark .homebar{background:var(--white)}
 .rc.w2{padding:5mm}
 .rc.w2 .hd{display:flex;justify-content:space-between;align-items:center;font-size:3.6mm;font-weight:700}
 .rc.w2 .hd img{width:17mm;display:block}
-.rc.w2 .tag{margin-top:3mm;background:#000;color:#fff;font-size:4.4mm;font-weight:800;text-align:center;padding:1.8mm 0;border-radius:1.5mm}
-.rc.w2 .m{font-family:'Pretendard',sans-serif;font-weight:800;font-size:6.6mm;line-height:1.3;letter-spacing:-.02em;margin-top:4mm;word-break:keep-all;text-align:left}
-.rc.w2 .ex{font-size:3.6mm;font-weight:600;margin-top:1.5mm;text-align:left}
-.rc.w2 .box{position:relative;height:40mm;margin-top:4mm;border:.7mm dashed #000;border-radius:3mm;text-align:left}
+.rc.w2 .rule{border-top:.7mm solid #000;margin-top:3mm}
+.rc.w2 .k{font-size:3.6mm;font-weight:700;margin-top:4mm}
+.rc.w2 .m{font-family:var(--display);font-size:7mm;line-height:1.28;margin-top:1.5mm;word-break:keep-all}
+.rc.w2 .box{position:relative;height:40mm;margin-top:5mm;border:.7mm dashed #000;border-radius:3mm;text-align:left}
 .rc.w2 .box span{position:absolute;left:3mm;top:2.5mm;font-size:3.4mm;font-weight:700}
+.rc.w2 .box em{position:absolute;left:3mm;top:7.5mm;font-size:3.2mm;font-weight:500;font-style:normal}
 .rc.w2 .ft{display:flex;justify-content:space-between;font-size:3.4mm;font-weight:700;margin-top:3mm}
 .rc.wall .wtop{display:flex;justify-content:space-between;font-size:2.6mm;font-weight:600}
 .rc.wall .wt{margin-top:2mm}
@@ -369,17 +370,17 @@ function nextSerial(){
   c.n++; c.serial++; store.set('poff-count',c); return c.serial;
 }
 const WALL_SEP='<!--wall-->';
-const WALL_Q=[
- {q:'휴대폰 없이 꼭 가 보고 싶은 곳은?',e:'바다가 보이는 기차역'},
- {q:'휴대폰 없이 하루가 생기면 뭘 할래요?',e:'하루 종일 동네 산책'},
- {q:'길을 잃었다가 좋았던 기억이 있나요?',e:'헤매다 찾은 작은 빵집'},
+const WALL_Q=[   // only glyphs present in the subset display font
+ {q:'휴대폰 없이 가 보고 싶은 곳은?',e:'바다가 보이는 기차역'},
+ {q:'휴대폰 없이 하루가 있다면 뭘 할래요?',e:'하루 종일 동네 산책'},
+ {q:'길을 잃고 좋았던 곳은?',e:'헤매다 찾은 작은 빵집'},
  {q:'오늘 여기 오는 길에 본 것 하나는?',e:'담벼락 위 고양이'},
  {q:'내가 좋아하는 우리 동네 장소는?',e:'집 앞 공원 벤치'},
- {q:'휴대폰 대신 챙겨 가고 싶은 물건은?',e:'필름 카메라'},
- {q:'여행에서 가장 기억에 남는 냄새는?',e:'시장 골목 붕어빵'},
+ {q:'휴대폰 대신 가지고 가고 싶은 것은?',e:'필름 카메라'},
+ {q:'어릴 때 동네에서 나던 냄새는?',e:'시장 골목 붕어빵'},
  {q:'지도 없이 찾아가고 싶은 사람은?',e:'오래 못 본 친구'},
- {q:'요즘 휴대폰을 내려놓고 싶은 순간은?',e:'자기 전 침대에서'},
- {q:'이 근처에서 추천하고 싶은 곳은?',e:'골목 끝 국숫집'}
+ {q:'휴대폰을 내려놓고 싶은 순간은?',e:'자기 전 침대에서'},
+ {q:'이 근처에서 좋아하는 곳은?',e:'골목 끝 국숫집'}
 ];
 const mainOnly=h=>h.split(WALL_SEP)[0];
 function receiptHTML(){
@@ -405,11 +406,10 @@ function receiptHTML(){
     <div class="foot"><span>No. ${no}</span><span>GET LOST, FIND MORE.</span></div>
   </div>`+WALL_SEP+`<div class="rc w2">
     <div class="hd"><span>No. ${no}</span><span>${ymd(now)} ${hm(now)}</span></div>
-    <div class="tag">적어서 벽에 붙여 주세요</div>
+    <div class="rule"></div>
+    <div class="k">오늘의 질문 · 답을 적어 벽에 붙여 주세요</div>
     <div class="m">${wq.q}</div>
-    <div class="ex">예) ${wq.e}</div>
-    <div class="box"><span>여기에 적거나 그려 주세요</span></div>
-    <div class="ft"><span>이름은 안 적어도 돼요</span><span>POFF</span></div>
+    <div class="box"><span>여기에 적거나 그려 주세요</span><em>예) ${wq.e}</em></div>
   </div>`;
 }
 function stubHTML(ms){
