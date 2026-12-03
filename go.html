@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>POFF 열기</title>
+<style>
+:root{--bg:#DDF2B0;--ink:#171717}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard',system-ui,sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center;gap:14px}
+h1{font-size:56px;letter-spacing:-.02em;margin:0;font-weight:900}
+p{margin:0;font-size:18px;line-height:1.5;word-break:keep-all}
+small{font-size:14px;opacity:.7}
+.btn{display:inline-block;margin-top:8px;padding:16px 28px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:18px;font-weight:800;text-decoration:none;border:0}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.dots i{animation:b 1.2s infinite;font-style:normal}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes b{0%,100%{opacity:.2}50%{opacity:1}}
+</style>
+</head>
+<body>
+<main>
+  <h1>POFF</h1>
+  <p id="msg">맥북을 찾는 중<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>
+  <small id="sub"></small>
+  <div id="acts"></div>
+</main>
+<script>
+// The booth Mac posts its current address (http://192.168.x.x:8080/) to this ntfy topic.
+// This page reads the latest one and forwards the iPad there, so the link never changes.
+const TOPIC = 'https://ntfy.sh/poff-booth-fea37ff514';
+const KEY = 'poff-last-url';
+const $ = id => document.getElementById(id);
+const get = () => { try { return localStorage.getItem(KEY) } catch (e) { return null } };
+const put = v => { try { localStorage.setItem(KEY, v) } catch (e) {} };
+const ago = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.round(m / 60) + '시간 전'; };
+
+function fallback(why) {
+  const last = get();
+  $('msg').textContent = why;
+  $('acts').innerHTML = '<button class="btn" onclick="location.reload()">다시 찾기</button>' +
+    (last ? ' <a class="btn ghost" href="' + last + '">지난 주소로 열기</a>' : '');
+  $('sub').textContent = last ? '지난 주소 ' + last.replace(/^http:\/\/|\/$/g, '') : '맥북 하얀 창의 예비 주소를 사파리에 직접 입력해도 돼요';
+}
+
+async function go() {
+  try {
+    const r = await fetch(TOPIC + '/json?poll=1&since=all', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const msgs = (await r.text()).trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
+      .filter(m => m.event === 'message' && /^http:\/\/[\d.]+:\d+\/?$/.test(m.message || ''));
+    const m = msgs[msgs.length - 1];
+    if (!m) return fallback('맥북이 아직 켜지지 않았어요. 하얀 창이 떠 있는지 확인해 주세요.');
+    put(m.message);
+    $('sub').textContent = m.message.replace(/^http:\/\/|\/$/g, '') + ' · ' + ago(m.time);
+    location.replace(m.message);
+    setTimeout(() => fallback('열리지 않으면 맥북 하얀 창이 켜져 있는지 확인해 주세요.'), 6000);
+  } catch (e) {
+    fallback('인터넷에 연결되지 않았어요.');
+  }
+}
+go();
+</script>
+</body>
+</html>

@@ -75,6 +75,27 @@ def local_ip():
     except Exception:
         return '127.0.0.1'
 
+# ── fixed link: publish this Mac's current LAN address so go.html can forward the iPad to it
+NTFY = os.environ.get('POFF_NTFY', 'https://ntfy.sh/poff-booth-fea37ff514')
+GO_URL = 'https://taogi0000-dotcom.github.io/poff/go.html'
+
+def publish_loop():
+    import threading, urllib.request
+    def loop():
+        last, last_t = None, 0
+        while True:
+            url = f'http://{local_ip()}:{PORT}/'
+            if url != last or time.time() - last_t > 1800:     # on change, and every 30 min so it never expires
+                try:
+                    urllib.request.urlopen(urllib.request.Request(NTFY, data=url.encode(), method='POST'), timeout=8).read()
+                    if url != last: print(f'[{datetime.datetime.now():%H:%M:%S}] 고정 링크 → {url}', flush=True)
+                    last, last_t = url, time.time()
+                except Exception as e:
+                    if last_t == 0: print('  (고정 링크 연결 실패: 인터넷 확인 · 예비 주소는 그대로 쓸 수 있어요)', flush=True)
+                    last_t = -1
+            time.sleep(30)
+    threading.Thread(target=loop, daemon=True).start()
+
 class H(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype='application/json; charset=utf-8'):
         if isinstance(body, str): body = body.encode('utf-8')
@@ -112,11 +133,10 @@ if __name__ == '__main__':
     ip = local_ip()
     print('=' * 52)
     print('  POFF RECEIPT 스테이션 실행 중')
+    print(f'  ★ 아이패드 고정 링크:  {GO_URL}')
+    print(f'  예비 주소:            http://{ip}:{PORT}')
     code, host = run(['scutil', '--get', 'LocalHostName'], 3)
-    if code == 0 and host:   # Bonjour name: stays the same when wifi reconnects or the IP changes
-        print(f'  ★ 아이패드 고정 주소:     http://{host}.local:{PORT}')
-        if host != 'poff': print('    (짧게 poff.local 로 바꾸려면 3_고정주소_설정.command 실행)')
-    print(f'  예비 주소 (고정 주소가 안 열릴 때): http://{ip}:{PORT}')
+    if code == 0 and host: print(f'  (같은 공유기면)        http://{host}.local:{PORT}')
     print(f'  프린터 테스트:            http://{ip}:{PORT}/test')
     print('  끄려면 이 창에서 Control + C')
     st, info = heal() if not DRY else ('ok', 'dry-run')
@@ -124,6 +144,7 @@ if __name__ == '__main__':
     print({'ok': f'  ✓ 프린터 준비됨 ({PRINTER})', 'missing': '  ✗ 프린터가 등록돼 있지 않아요 → 1_프린터_등록.command 먼저 실행',
            'disabled': f'  ✗ 프린터 대기열이 멈춰 있어요 → 터미널: sudo cupsenable {PRINTER}'}[st])
     print('=' * 52, flush=True)
+    if not DRY or os.environ.get('POFF_NTFY'): publish_loop()
     # listen on IPv6 + IPv4: iPad Safari often resolves name.local to an IPv6 address first
     class DualStack(ThreadingHTTPServer):
         address_family = socket.AF_INET6
