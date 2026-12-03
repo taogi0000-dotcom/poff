@@ -124,4 +124,14 @@ if __name__ == '__main__':
     print({'ok': f'  ✓ 프린터 준비됨 ({PRINTER})', 'missing': '  ✗ 프린터가 등록돼 있지 않아요 → 1_프린터_등록.command 먼저 실행',
            'disabled': f'  ✗ 프린터 대기열이 멈춰 있어요 → 터미널: sudo cupsenable {PRINTER}'}[st])
     print('=' * 52, flush=True)
-    ThreadingHTTPServer(('0.0.0.0', PORT), H).serve_forever()
+    # listen on IPv6 + IPv4: iPad Safari often resolves name.local to an IPv6 address first
+    class DualStack(ThreadingHTTPServer):
+        address_family = socket.AF_INET6
+        def server_bind(self):
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            super().server_bind()
+    try:
+        srv = DualStack(('::', PORT), H)
+    except OSError:
+        srv = ThreadingHTTPServer(('0.0.0.0', PORT), H)
+    srv.serve_forever()
