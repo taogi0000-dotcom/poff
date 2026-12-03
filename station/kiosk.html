@@ -425,6 +425,15 @@ function stubHTML(ms){
 
 /* ---- POFF station: print through the MacBook (server mode) ---- */
 const SERVER = !!window.POFF_SERVER;
+if(SERVER && window.POFF_V){
+  // tiny version tag + auto-reload when the Mac's kiosk.html changes (iPad web apps keep old pages alive)
+  const tag=document.createElement('div'); tag.textContent='v'+window.POFF_V;
+  tag.style.cssText='position:fixed;right:8px;bottom:6px;font:11px/1 system-ui,sans-serif;opacity:.35;z-index:9999;pointer-events:none;mix-blend-mode:difference;color:#fff';
+  document.addEventListener('DOMContentLoaded',()=>document.body.appendChild(tag)); if(document.body) document.body.appendChild(tag);
+  const check=async()=>{ try{ const j=await (await fetch('/status',{cache:'no-store'})).json();
+    if(j.v && j.v!==window.POFF_V && document.querySelector('#idle.on')) location.reload(); }catch(e){} };
+  setInterval(check,30000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
+}
 function toast(msg){ let t=document.getElementById('poffToast'); if(!t){ t=document.createElement('div'); t.id='poffToast'; t.style.cssText='position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#171717;color:#fff;font:600 16px Pretendard,sans-serif;padding:12px 20px;border-radius:999px;z-index:9999;opacity:0;transition:opacity .3s'; document.body.appendChild(t);} t.textContent=msg; t.style.opacity=1; clearTimeout(t._h); t._h=setTimeout(()=>t.style.opacity=0,4000); }
 const PRINT_MM=48;   // printed width on paper (mm) · 8 dots per mm
 function rasterEscPos(canvas){

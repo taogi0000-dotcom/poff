@@ -10,7 +10,19 @@ PRINTER = os.environ.get('POFF_PRINTER', 'POFF_RECEIPT')
 PORT = int(os.environ.get('POFF_PORT', '8080'))
 DRY = os.environ.get('POFF_DRYRUN') == '1'
 HERE = os.path.dirname(os.path.abspath(__file__))
-HTML = open(os.path.join(HERE, 'kiosk.html'), encoding='utf-8').read().replace('</head>', '<script>window.POFF_SERVER=1</script></head>', 1).encode('utf-8')
+KIOSK = os.path.join(HERE, 'kiosk.html')
+_html = {'mtime': None, 'body': b'', 'v': ''}
+
+def kiosk_html():
+    """Serve kiosk.html, re-reading it whenever the file changes (no restart needed)."""
+    import hashlib
+    m = os.path.getmtime(KIOSK)
+    if m != _html['mtime']:
+        raw = open(KIOSK, 'rb').read()
+        v = hashlib.md5(raw).hexdigest()[:6]
+        inject = f"<script>window.POFF_SERVER=1;window.POFF_V='{v}'</script></head>"
+        _html.update(mtime=m, v=v, body=raw.decode('utf-8').replace('</head>', inject, 1).encode('utf-8'))
+    return _html['body']
 COUNT = 0
 
 C_ENV = {**os.environ, 'LANG': 'C', 'LC_ALL': 'C'}   # English lpstat output, easy to parse
@@ -105,7 +117,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path in ('/', '/index.html', '/kiosk'):
-            return self._send(200, HTML, 'text/html; charset=utf-8')
+            return self._send(200, kiosk_html(), 'text/html; charset=utf-8')
         if path == '/test':
             data = b'\x1b@\x1ba\x01\x1d!\x11POFF\n\x1d!\x00TEST PRINT OK\n' + datetime.datetime.now().strftime('%Y-%m-%d %H:%M').encode() + b'\n\x1bd\x04\x1dVB\x00'
             ok, msg = send_raw(data)
@@ -113,7 +125,7 @@ class H(BaseHTTPRequestHandler):
         if path == '/status':
             st, info = printer_state()
             if st == 'disabled': st, info = heal()
-            return self._send(200, json.dumps({'ok': st == 'ok', 'state': st, 'printer': PRINTER, 'status': info, 'printed': COUNT}, ensure_ascii=False))
+            return self._send(200, json.dumps({'ok': st == 'ok', 'state': st, 'printer': PRINTER, 'status': info, 'printed': COUNT, 'v': (kiosk_html() and _html['v'])}, ensure_ascii=False))
         self._send(404, json.dumps({'ok': False}))
     def do_POST(self):
         global COUNT
@@ -133,6 +145,8 @@ if __name__ == '__main__':
     ip = local_ip()
     print('=' * 52)
     print('  POFF RECEIPT 스테이션 실행 중')
+    kiosk_html()
+    print(f'  화면 버전: v{_html["v"]}  (아이패드 화면 오른쪽 아래와 같으면 최신)')
     print(f'  ★ 아이패드 고정 링크:  {GO_URL}')
     print(f'  예비 주소:            http://{ip}:{PORT}')
     code, host = run(['scutil', '--get', 'LocalHostName'], 3)
