@@ -448,7 +448,11 @@ async function serverPrint(){
   try{
     const imgs=[...root.querySelectorAll('img')];
     await Promise.all(imgs.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r;})));
-    if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+    if(document.fonts){   // Safari loads web fonts lazily: force the display font for every title before drawing
+      const txt=[...root.querySelectorAll('.m,.mis,.big,h1,h2')].map(e=>e.textContent).join('')||'POFF';
+      try{ await Promise.all(['Sinchon','Joystick'].flatMap(f=>['400','700'].map(w=>document.fonts.load(w+" 28px '"+f+"'",txt)))); }catch(e){}
+      await document.fonts.ready;
+    }
     for(const rc of slips){
       const bg=rc.style.background; rc.style.background='#fff';
       try{
