@@ -441,6 +441,35 @@ function rasterEscPos(canvas){
   let bin=''; const u=new Uint8Array(out); for(let i=0;i<u.length;i+=8192) bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
   return btoa(bin);
 }
+// Bake display-font titles into images in the live document, so html2canvas (which re-renders
+// text inside a cloned iframe, where iPad Safari can fall back to a system font) only copies pixels.
+async function bakeTitles(root, scale){
+  const baked=[];
+  for(const el of root.querySelectorAll('.m, .mis')){
+    const r=el.getBoundingClientRect(); if(!r.width||!r.height) continue;
+    const cs=getComputedStyle(el); const k=r.width/(el.offsetWidth||r.width);
+    const font=cs.fontStyle+' '+cs.fontWeight+' '+(parseFloat(cs.fontSize)*k)+'px '+cs.fontFamily;
+    try{ await document.fonts.load(font, el.textContent); }catch(e){}
+    const lines=[]; const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT); let n;
+    while((n=tw.nextNode())){
+      for(let i=0;i<n.length;i++){
+        const rg=document.createRange(); rg.setStart(n,i); rg.setEnd(n,i+1);
+        const q=rg.getClientRects()[0]; if(!q||!q.width) continue;
+        let L=lines.find(l=>Math.abs(l.mid-(q.top+q.bottom)/2)<q.height*.4);
+        if(!L){ L={mid:(q.top+q.bottom)/2,left:q.left,text:'',started:false}; lines.push(L); }
+        if(!L.started){ if(/\s/.test(n.data[i])) continue; L.left=q.left; L.started=true; }
+        L.text+=n.data[i];
+      }
+    }
+    const c=document.createElement('canvas'); c.width=Math.ceil(r.width*scale); c.height=Math.ceil(r.height*scale);
+    const x=c.getContext('2d'); x.scale(scale,scale); x.font=font; x.fillStyle=cs.color; x.textBaseline='middle';
+    for(const L of lines) x.fillText(L.text.replace(/\s+$/,''), L.left-r.left, L.mid-r.top);
+    const img=new Image(); img.src=c.toDataURL(); try{ await img.decode(); }catch(e){}
+    img.style.cssText='display:block;width:'+r.width/k+'px;height:'+r.height/k+'px';
+    baked.push([el,el.innerHTML]); el.innerHTML=''; el.appendChild(img);
+  }
+  return ()=>baked.forEach(([el,h])=>{ el.innerHTML=h; });
+}
 async function serverPrint(){
   const root=$('#print-root'); const prev=root.getAttribute('style')||'';
   root.setAttribute('style','display:block;position:fixed;left:-2000px;top:0;background:#fff');
@@ -454,13 +483,14 @@ async function serverPrint(){
       await document.fonts.ready;
     }
     for(const rc of slips){
-      const bg=rc.style.background; rc.style.background='#fff';
+      const bg=rc.style.background; rc.style.background='#fff'; let unbake=()=>{};
       try{
         const scale=3*PRINT_MM*8/rc.getBoundingClientRect().width;   // render 3x, downsample → cleaner small text
+        unbake=await bakeTitles(rc,scale);
         const canvas=await html2canvas(rc,{scale,backgroundColor:'#ffffff',logging:false});
         const r=await fetch('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:rasterEscPos(canvas)})});
         const j=await r.json(); if(!j.ok){ const err=new Error(j.error||'print failed'); err.user=j.error; throw err; }
-      } finally { rc.style.background=bg; }
+      } finally { rc.style.background=bg; unbake(); }
     }
   }catch(e){ console.error(e); toast(e.user || '프린터 연결을 확인해 주세요'); }
   finally{ root.setAttribute('style',prev); }
